@@ -970,7 +970,7 @@ onAuthStateChanged(auth, user => {
 
     snapshot => {
 
-           if (dirty) {
+      if (dirty) {
         message(
           "Une mise à jour distante est disponible. " +
           "Enregistre tes modifications ou recharge la page.",
@@ -1007,6 +1007,7 @@ onAuthStateChanged(auth, user => {
     },
 
     error => {
+
       cloudLoaded = false;
       $("save").disabled = true;
 
@@ -1019,7 +1020,9 @@ onAuthStateChanged(auth, user => {
 });
 
 
-// EXPORT CSV
+// =====================================================
+// 10. EXPORT CSV
+// =====================================================
 
 $("export").addEventListener("click", () => {
 
@@ -1035,6 +1038,7 @@ $("export").addEventListener("click", () => {
   );
 
   const url = URL.createObjectURL(blob);
+
   const link = document.createElement("a");
 
   link.href = url;
@@ -1045,7 +1049,13 @@ $("export").addEventListener("click", () => {
 });
 
 
-// INITIALISATION
+// =====================================================
+// 11. INITIALISATION
+// =====================================================
 
 calculate();
 renderHistory();
+
+</script>
+</body>
+</html>
