@@ -1,10 +1,973 @@
-<!doctype html>
-<html lang="fr"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123c63"><title>Suivi Leasing</title><style>
-:root{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#172b42;background:#edf3f8}*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:auto;padding:18px 14px 45px}header{background:#123c63;color:white;padding:22px;border-radius:18px;margin-bottom:15px}h1{font-size:25px;margin:0 0 6px}h2{font-size:18px;margin:0 0 14px}p{line-height:1.5}.sub{margin:0;opacity:.9}.card{background:white;border-radius:16px;padding:18px;margin:13px 0;box-shadow:0 2px 10px #18365012}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}input{width:100%;padding:11px;border:1px solid #aab9c8;border-radius:9px;font:inherit;color:#172b42;background:white;min-width:0}input:focus-visible,button:focus-visible{outline:3px solid #3a9cda;outline-offset:2px}.metric{border-radius:12px;background:#f0f5fa;padding:14px}.metric small{display:block;color:#50677c;margin-bottom:7px}.metric strong{font-size:clamp(20px,4.6vw,29px);overflow-wrap:anywhere}.status{padding:14px;border-radius:12px;font-weight:700;background:#e4f3eb;color:#12623d}.status.warn{background:#fff1d6;color:#8b5100}.status.bad{background:#fbe6e6;color:#a12020}.bar{height:14px;background:#dce6ee;border-radius:20px;overflow:hidden}.bar>div{height:100%;width:0;background:#18845d;transition:width .2s}.spread{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:8px 0}.muted{font-size:12px;color:#62788a}.actions{display:flex;flex-wrap:wrap;gap:9px}button{border:0;border-radius:10px;background:#1267a0;color:white;padding:11px 14px;font-weight:700;cursor:pointer}button.secondary{background:#e6eff6;color:#174563}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;border-bottom:1px solid #e0e8ef;padding:9px 5px}td:last-child,th:last-child{text-align:right}.error{color:#b42318;font-weight:650}.note{background:#f3f7fb;border-left:4px solid #3977a4;padding:10px 13px;border-radius:6px}@media(max-width:470px){.grid{grid-template-columns:1fr}.wrap{padding:12px 10px 30px}}@media(prefers-color-scheme:dark){:root{background:#101c29;color:#e8f0f7}.card{background:#1b2b3c}.metric,.note{background:#263a4d}input{background:#152536;color:#f2f6fb;border-color:#597085}.muted,.metric small{color:#afc1d0}th,td{border-color:#40556a}.secondary{color:#174563}}
-</style></head><body><main class="wrap"><header><h1>🚘 Suivi Leasing</h1><p class="sub">Ton budget kilométrique, jour après jour</p></header>
-<section class="card"><h2>Paramètres du contrat</h2><div class="grid"><div><label for="start">Début du leasing</label><input id="start" type="date" value="2026-01-08"></div><div><label for="end">Échéance du leasing</label><input id="end" type="date" value="2030-01-07"></div><div><label for="annual">Kilomètres autorisés par an</label><input id="annual" type="number" min="1" step="100" value="20000"></div><div><label for="initial">Compteur au début du contrat (km)</label><input id="initial" type="number" min="0" step="1" value="66500"></div><div><label for="actual">Compteur actuel (km)</label><input id="actual" type="number" min="0" step="1" value="91900"></div><div><label for="asof">Date du relevé</label><input id="asof" type="date"></div></div><p class="muted">Les valeurs initiales sont des exemples. Remplace-les par les données de ton contrat.</p><div class="actions"><button id="saveReading" type="button">Enregistrer ce relevé</button><button id="today" type="button" class="secondary">Date du jour</button></div><p id="notice" class="muted" aria-live="polite"></p></section>
-<section class="card" id="dashboard"><h2>Tableau de bord</h2><div id="status" class="status" aria-live="polite"></div><div class="grid" style="margin-top:13px"><div class="metric"><small>Compteur théorique aujourd'hui</small><strong id="expected">–</strong></div><div class="metric"><small>Écart au rythme prévu</small><strong id="gap">–</strong></div><div class="metric"><small>Distance encore disponible</small><strong id="remaining">–</strong></div><div class="metric"><small>Maximum quotidien restant</small><strong id="daily">–</strong></div></div><p id="advice" class="note" aria-live="polite"></p><div class="spread"><span>Forfait consommé</span><strong id="percent"></strong></div><div class="bar"><div id="bar"></div></div><div class="spread"><span id="used"></span><span id="total"></span></div><p id="days" class="muted"></p></section>
-<section class="card"><h2>Historique des relevés</h2><p class="muted">Enregistré uniquement dans ce navigateur sur cet appareil. Une suppression des données du navigateur peut effacer l'historique.</p><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Compteur</th><th></th></tr></thead><tbody id="history"></tbody></table></div><div class="actions" style="margin-top:13px"><button id="export" class="secondary" type="button">Exporter CSV</button><button id="clear" class="secondary" type="button">Effacer l'historique</button></div></section><p class="muted">Calcul indicatif : forfait annuel × durée du contrat / 365,2425 jours. Vérifie le plafond kilométrique total et les conditions de restitution de ton contrat. Aucune donnée n'est envoyée à un serveur.</p></main>
-<script>
-(()=>{'use strict';const $=id=>document.getElementById(id),fields=['start','end','annual','initial','actual','asof'],key='suiviLeasingV1',historyKey='suiviLeasingRelevesV1';const format=n=>Math.round(n).toLocaleString('fr-CH');const decimal=n=>n.toLocaleString('fr-CH',{maximumFractionDigits:1});const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?new Date(s+'T12:00:00Z'):new Date(NaN);const diff=(a,b)=>(b-a)/86400000;const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){$('notice').textContent='Sauvegarde locale indisponible dans ce mode de navigation.';return false}}function load(k,fall){try{return JSON.parse(localStorage.getItem(k))??fall}catch(e){return fall}}const saved=load(key,null);if(saved&&typeof saved==='object')fields.forEach(f=>{if(saved[f]!==undefined)$(f).value=saved[f]});else $('asof').value=today();let readings=load(historyKey,[]);if(!Array.isArray(readings))readings=[];function calculate(){const s=date($('start').value),e=date($('end').value),t=date($('asof').value),annual=Number($('annual').value),initial=Number($('initial').value),actual=Number($('actual').value),duration=diff(s,e),elapsed=diff(s,t),left=diff(t,e);let error='';if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(elapsed)||elapsed<0||left<0)error='Vérifie les dates : le relevé doit être compris entre le début et la fin du contrat.';else if(!['annual','initial','actual'].every(id=>$(id).value.trim()!=='')||!Number.isFinite(annual)||annual<=0||annual>1000000||!Number.isFinite(initial)||initial<0||!Number.isFinite(actual)||actual<initial||actual>10000000)error='Vérifie le forfait annuel et les valeurs des compteurs.';if(error){$('status').className='status bad';$('status').textContent=error;['expected','gap','remaining','daily','percent','used','total','days','advice'].forEach(id=>$(id).textContent='–');$('bar').style.width='0%';return false}const total=annual*duration/365.2425,used=actual-initial,expected=initial+annual*elapsed/365.2425,gap=actual-expected,remaining=total-used,normal=annual/365.2425,daily=left>0?Math.max(0,remaining/left):0,saving=Math.max(0,normal-daily);$('expected').textContent=format(expected)+' km';$('gap').textContent=(gap>0?'+':'')+format(gap)+' km';$('remaining').textContent=format(Math.max(0,remaining))+' km';$('daily').textContent=left>0?decimal(daily)+' km/j':'Échéance atteinte';$('percent').textContent=decimal(100*used/total)+' %';$('used').textContent=format(used)+' km utilisés';$('total').textContent=format(total)+' km autorisés';$('bar').style.width=Math.min(100,Math.max(0,100*used/total))+'%';$('bar').style.background=remaining<0?'#c33737':gap>0?'#d28a12':'#18845d';$('status').className='status'+(remaining<0?' bad':gap>0?' warn':'');$('status').textContent=remaining<0?'🔴 Forfait dépassé de '+format(-remaining)+' km':gap>0?'🟠 Avance sur le rythme de '+format(gap)+' km':gap<0?'🟢 Sous le rythme de '+format(-gap)+' km':'🟢 Dans le rythme prévu';$('advice').textContent=remaining<0?'Le forfait total est déjà dépassé. Réduire les trajets futurs ne supprimera pas ce dépassement.':left<=0?'Le contrat arrive à échéance à la date du relevé.':saving>0.05?'Pour éviter le dépassement, vise au maximum '+decimal(daily)+' km/jour, soit '+decimal(saving)+' km/jour à économiser par rapport au rythme contractuel.':'Aucune réduction nécessaire par rapport au rythme contractuel. Tu peux parcourir jusqu’à '+decimal(daily)+' km/jour en moyenne jusqu’à l’échéance.';$('days').textContent=format(Math.max(0,left))+' jours restants · Rythme contractuel : '+decimal(normal)+' km/jour';return true}function persist(){const data={};fields.forEach(f=>data[f]=$(f).value);store(key,data);calculate()}fields.forEach(f=>$(f).addEventListener('input',persist));$('today').addEventListener('click',()=>{$('asof').value=today();persist()});function renderHistory(){$('history').replaceChildren();readings.sort((a,b)=>b.date.localeCompare(a.date));readings.slice(0,200).forEach((item,i)=>{const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=item.date;const b=document.createElement('td');b.textContent=format(item.km)+' km';const c=document.createElement('td');const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent='×';btn.setAttribute('aria-label','Supprimer le relevé du '+item.date);btn.addEventListener('click',()=>{readings.splice(i,1);store(historyKey,readings);renderHistory()});c.append(btn);tr.append(a,b,c);$('history').append(tr)});if(!readings.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.textContent='Aucun relevé enregistré.';tr.append(td);$('history').append(tr)}}$('saveReading').addEventListener('click',()=>{if(!calculate()){ $('notice').textContent='Corrige les données avant d’enregistrer.';return}const item={date:$('asof').value,km:Number($('actual').value)};readings=readings.filter(x=>x.date!==item.date);readings.push(item);readings.sort((a,b)=>b.date.localeCompare(a.date));readings=readings.slice(0,200);if(store(historyKey,readings))$('notice').textContent='Relevé du '+item.date+' enregistré.';renderHistory()});$('clear').addEventListener('click',()=>{if(confirm('Supprimer tous les relevés enregistrés ?')){readings=[];store(historyKey,readings);renderHistory()}});$('export').addEventListener('click',()=>{const csv='Date;Kilometrage\n'+readings.map(x=>x.date+';'+x.km).join('\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='historique_leasing.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});calculate();renderHistory()})();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#163d63">
+<title>Suivi Leasing</title>
+
+<style>
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  color: #18324b;
+  background: #edf3f8;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+main {
+  max-width: 780px;
+  margin: auto;
+  padding: 14px;
+}
+
+header {
+  background: #163d63;
+  color: white;
+  padding: 23px;
+  border-radius: 16px;
+}
+
+h1 { margin: 0 0 8px; font-size: 26px; }
+h2 { margin: 0 0 15px; font-size: 19px; }
+
+.card {
+  background: white;
+  padding: 19px;
+  margin: 15px 0;
+  border-radius: 15px;
+  box-shadow: 0 2px 10px #18365012;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+
+input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #aab9c8;
+  border-radius: 9px;
+  font: inherit;
+  background: white;
+  color: #18324b;
+}
+
+button {
+  background: #17699d;
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  padding: 11px 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: #e5eef6;
+  color: #174563;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #3a9cda;
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.metric {
+  background: #f0f5fa;
+  border-radius: 12px;
+  padding: 15px;
+}
+
+.metric small {
+  display: block;
+  color: #536b80;
+  margin-bottom: 8px;
+}
+
+.metric strong {
+  font-size: clamp(20px, 4vw, 29px);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 14px;
+  border-radius: 11px;
+  background: #e4f4eb;
+  color: #12603d;
+  font-weight: 700;
+}
+
+.status.warn {
+  background: #fff0d4;
+  color: #885100;
+}
+
+.status.bad {
+  background: #ffe6e6;
+  color: #a21d1d;
+}
+
+.bar {
+  height: 14px;
+  background: #dce6ee;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.bar div {
+  height: 100%;
+  width: 0;
+  background: #16835d;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+.muted {
+  font-size: 12px;
+  color: #62788a;
+  line-height: 1.5;
+}
+
+.notice {
+  background: #edf5ff;
+  padding: 12px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th, td {
+  padding: 10px 5px;
+  border-bottom: 1px solid #dce6ee;
+  text-align: left;
+}
+
+th:last-child,
+td:last-child {
+  text-align: right;
+}
+
+[hidden] { display: none !important; }
+
+@media (max-width: 470px) {
+  .grid { grid-template-columns: 1fr; }
+  main { padding: 10px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #101b28;
+    color: #eaf2f8;
+  }
+
+  .card { background: #1b2c3d; }
+  .metric { background: #263a4d; }
+
+  input {
+    background: #132435;
+    color: white;
+    border-color: #60768a;
+  }
+
+  .muted, .metric small { color: #b4c5d3; }
+  th, td { border-color: #40556a; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <h1>🚘 Suivi Leasing</h1>
+  <p>Ton budget kilométrique, synchronisé entre tes appareils</p>
+</header>
+
+<section class="card">
+  <h2>Compte et synchronisation</h2>
+
+  <div id="authBox">
+    <div class="grid">
+      <div>
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" autocomplete="username">
+      </div>
+
+      <div>
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password"
+               autocomplete="current-password" minlength="6">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="login" type="button">Se connecter</button>
+      <button id="signup" type="button" class="secondary">
+        Créer mon compte
+      </button>
+      <button id="reset" type="button" class="secondary">
+        Mot de passe oublié
+      </button>
+    </div>
+  </div>
+
+  <div id="signed" hidden>
+    <p id="identity"></p>
+    <button id="logout" type="button" class="secondary">
+      Se déconnecter
+    </button>
+  </div>
+
+  <p id="sync" class="notice" aria-live="polite">
+    Initialisation Firebase…
+  </p>
+</section>
+
+<section class="card">
+  <h2>Paramètres du leasing</h2>
+
+  <div class="grid">
+    <div>
+      <label for="start">Début du contrat</label>
+      <input id="start" type="date" value="2025-01-01">
+    </div>
+
+    <div>
+      <label for="end">Fin du contrat</label>
+      <input id="end" type="date" value="2029-01-01">
+    </div>
+
+    <div>
+      <label for="annual">Kilomètres autorisés par an</label>
+      <input id="annual" type="number" min="1" value="15000">
+    </div>
+
+    <div>
+      <label for="initial">Compteur initial (km)</label>
+      <input id="initial" type="number" min="0" value="0">
+    </div>
+
+    <div>
+      <label for="actual">Compteur actuel (km)</label>
+      <input id="actual" type="number" min="0" value="28000">
+    </div>
+
+    <div>
+      <label for="asof">Date du relevé</label>
+      <input id="asof" type="date">
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="save" type="button" disabled>
+      Enregistrer et synchroniser
+    </button>
+
+    <button id="today" type="button" class="secondary">
+      Date du jour
+    </button>
+  </div>
+
+  <p class="muted">
+    Les valeurs initiales sont des exemples.
+    Remplace-les par celles de ton contrat.
+    Les calculs sont immédiats ; l'enregistrement dans Firebase
+    se fait avec le bouton « Enregistrer et synchroniser ».
+  </p>
+</section>
+
+<section class="card">
+  <h2>Tableau de bord</h2>
+
+  <div id="status" class="status" aria-live="polite"></div>
+
+  <div class="grid" style="margin-top:14px">
+    <div class="metric">
+      <small>Compteur théorique aujourd'hui</small>
+      <strong id="expected">–</strong>
+    </div>
+
+    <div class="metric">
+      <small>Écart au rythme prévu</small>
+      <strong id="gap">–</strong>
+    </div>
+
+    <div class="metric">
+      <small>Kilomètres encore disponibles</small>
+      <strong id="remaining">–</strong>
+    </div>
+
+    <div class="metric">
+      <small>Maximum quotidien restant</small>
+      <strong id="daily">–</strong>
+    </div>
+  </div>
+
+  <p id="advice"></p>
+
+  <div class="row">
+    <span>Forfait consommé</span>
+    <strong id="pct">–</strong>
+  </div>
+
+  <div class="bar">
+    <div id="bar"></div>
+  </div>
+
+  <div class="row">
+    <span id="used"></span>
+    <span id="total"></span>
+  </div>
+
+  <p id="days" class="muted"></p>
+</section>
+
+<section class="card">
+  <h2>Historique kilométrique</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Date du relevé</th>
+        <th>Kilométrage</th>
+      </tr>
+    </thead>
+    <tbody id="history">
+      <tr>
+        <td colspan="2">Connecte-toi pour consulter les relevés.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="actions">
+    <button id="export" type="button" class="secondary">
+      Exporter CSV
+    </button>
+  </div>
+</section>
+
+<p class="muted">
+  Calcul indicatif sur la base de 365,2425 jours par an.
+  Le kilométrage total autorisé et les conditions de restitution
+  figurant dans ton contrat restent déterminants.
+</p>
+
+</main>
+
+<script type="module">
+
+// =====================================================
+// 1. FIREBASE : IMPORTATION DES MODULES
+// =====================================================
+
+import { initializeApp }
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+  getAuth,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  onSnapshot,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+
+// =====================================================
+// 2. CONFIGURATION DE TON PROJET FIREBASE
+// =====================================================
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBhYNSr2b54HRItX4JgU5NbVgwmIWQLVoQ",
+  authDomain: "suivi-leasing.firebaseapp.com",
+  projectId: "suivi-leasing",
+  storageBucket: "suivi-leasing.firebasestorage.app",
+  messagingSenderId: "792133942508",
+  appId: "1:792133942508:web:581d2f8695fba1417939c9",
+  measurementId: "G-9QFMQ7Q9SB"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+
+// =====================================================
+// 3. VARIABLES ET UTILITAIRES
+// =====================================================
+
+const $ = id => document.getElementById(id);
+
+const fields = [
+  "start", "end", "annual",
+  "initial", "actual", "asof"
+];
+
+let currentUser = null;
+let unsubscribe = null;
+let history = [];
+let dirty = false;
+let cloudLoaded = false;
+let saving = false;
+
+const format = n =>
+  Math.round(n).toLocaleString("fr-CH");
+
+const decimal = n =>
+  n.toLocaleString("fr-CH", {
+    maximumFractionDigits: 1
+  });
+
+function dateValue(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
+    return new Date(NaN);
+  }
+
+  return new Date(value + "T12:00:00Z");
+}
+
+function dayDifference(a, b) {
+  return (b - a) / 86400000;
+}
+
+function todayString() {
+  const d = new Date();
+
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
+$("asof").value = todayString();
+
+function message(text, error = false) {
+  $("sync").textContent = text;
+  $("sync").style.color = error ? "#b42318" : "";
+}
+
+function getValues() {
+  return Object.fromEntries(
+    fields.map(id => [id, $(id).value])
+  );
+}
+
+function applyValues(values) {
+  if (!values) return;
+
+  fields.forEach(id => {
+    if (values[id] !== undefined) {
+      $(id).value = String(values[id]);
+    }
+  });
+
+  calculate();
+}
+
+
+// =====================================================
+// 4. CALCUL DU LEASING
+// =====================================================
+
+function calculate() {
+
+  const values = getValues();
+
+  const start = dateValue(values.start);
+  const end = dateValue(values.end);
+  const asof = dateValue(values.asof);
+
+  const annual = Number(values.annual);
+  const initial = Number(values.initial);
+  const actual = Number(values.actual);
+
+  const duration = dayDifference(start, end);
+  const elapsed = dayDifference(start, asof);
+  const left = dayDifference(asof, end);
+
+  let error = "";
+
+  if (
+    !Number.isFinite(duration) ||
+    duration <= 0 ||
+    !Number.isFinite(elapsed) ||
+    elapsed < 0 ||
+    left < 0
+  ) {
+    error = "Vérifie les dates du contrat et du relevé.";
+  }
+
+  else if (
+    ["annual", "initial", "actual"].some(
+      id => values[id] === ""
+    ) ||
+    !Number.isFinite(annual) ||
+    annual <= 0 ||
+    annual > 1000000 ||
+    !Number.isFinite(initial) ||
+    initial < 0 ||
+    !Number.isFinite(actual) ||
+    actual < initial ||
+    actual > 10000000
+  ) {
+    error = "Vérifie le forfait et les kilométrages.";
+  }
+
+  if (error) {
+    $("status").className = "status bad";
+    $("status").textContent = error;
+
+    [
+      "expected", "gap", "remaining",
+      "daily", "pct", "used",
+      "total", "days", "advice"
+    ].forEach(id => $(id).textContent = "–");
+
+    $("bar").style.width = "0%";
+
+    return false;
+  }
+
+  const total = annual * duration / 365.2425;
+  const used = actual - initial;
+
+  const expected =
+    initial + annual * elapsed / 365.2425;
+
+  const gap = actual - expected;
+  const remaining = total - used;
+
+  const normalDaily = annual / 365.2425;
+
+  const daily = left > 0
+    ? Math.max(0, remaining / left)
+    : 0;
+
+  const saving = Math.max(
+    0,
+    normalDaily - daily
+  );
+
+  $("expected").textContent =
+    format(expected) + " km";
+
+  $("gap").textContent =
+    (gap > 0 ? "+" : "") +
+    format(gap) + " km";
+
+  $("remaining").textContent =
+    format(Math.max(0, remaining)) + " km";
+
+  $("daily").textContent =
+    left > 0
+      ? decimal(daily) + " km/j"
+      : "Échéance atteinte";
+
+  $("pct").textContent =
+    decimal(100 * used / total) + " %";
+
+  $("used").textContent =
+    format(used) + " km utilisés";
+
+  $("total").textContent =
+    format(total) + " km autorisés";
+
+  $("days").textContent =
+    format(Math.max(0, left)) +
+    " jours restants · Rythme contractuel : " +
+    decimal(normalDaily) + " km/jour";
+
+  const percentage = Math.min(
+    100,
+    Math.max(0, 100 * used / total)
+  );
+
+  $("bar").style.width = percentage + "%";
+
+  $("bar").style.background =
+    remaining < 0 ? "#b42318" :
+    gap > 0 ? "#c48112" :
+    "#16835d";
+
+  $("status").className =
+    "status" +
+    (remaining < 0 ? " bad" :
+     gap > 0 ? " warn" : "");
+
+  if (remaining < 0) {
+    $("status").textContent =
+      "🔴 Forfait dépassé de " +
+      format(-remaining) + " km";
+  }
+
+  else if (gap > 0) {
+    $("status").textContent =
+      "🟠 Avance de " +
+      format(gap) + " km sur le rythme";
+  }
+
+  else {
+    $("status").textContent =
+      "🟢 Dans le rythme ou en dessous : " +
+      format(Math.max(0, -gap)) +
+      " km de marge";
+  }
+
+  if (remaining < 0) {
+    $("advice").textContent =
+      "Le forfait total est déjà dépassé. " +
+      "Réduire les trajets futurs ne supprimera pas " +
+      "ce dépassement.";
+  }
+
+  else if (left <= 0) {
+    $("advice").textContent =
+      "Le contrat arrive à échéance.";
+  }
+
+  else if (saving > 0.05) {
+    $("advice").textContent =
+      "Pour éviter le dépassement, vise au maximum " +
+      decimal(daily) +
+      " km par jour, soit " +
+      decimal(saving) +
+      " km par jour à économiser par rapport " +
+      "au rythme contractuel.";
+  }
+
+  else {
+    $("advice").textContent =
+      "Aucune réduction nécessaire par rapport " +
+      "au rythme contractuel. Tu peux parcourir " +
+      decimal(daily) +
+      " km par jour en moyenne jusqu'à l'échéance.";
+  }
+
+  return true;
+}
+
+
+// =====================================================
+// 5. HISTORIQUE
+// =====================================================
+
+function renderHistory() {
+
+  const tbody = $("history");
+  tbody.replaceChildren();
+
+  history.sort((a, b) =>
+    b.date.localeCompare(a.date)
+  );
+
+  if (!history.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+
+    cell.colSpan = 2;
+    cell.textContent = "Aucun relevé enregistré.";
+
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  history.forEach(item => {
+
+    const row = document.createElement("tr");
+
+    const dateCell = document.createElement("td");
+    dateCell.textContent = item.date;
+
+    const kmCell = document.createElement("td");
+    kmCell.textContent = format(item.km) + " km";
+
+    row.append(dateCell, kmCell);
+    tbody.appendChild(row);
+  });
+}
+
+
+// =====================================================
+// 6. MODIFICATION DES PARAMÈTRES
+// =====================================================
+
+fields.forEach(id => {
+
+  $(id).addEventListener("input", () => {
+    dirty = true;
+    calculate();
+
+    if (currentUser) {
+      message(
+        "Modifications non enregistrées. " +
+        "Clique sur Enregistrer et synchroniser."
+      );
+    }
+  });
+});
+
+$("today").addEventListener("click", () => {
+  $("asof").value = todayString();
+  dirty = true;
+  calculate();
+});
+
+
+// =====================================================
+// 7. ENREGISTREMENT FIREBASE
+// =====================================================
+
+$("save").addEventListener("click", async () => {
+
+  if (
+    !currentUser ||
+    !cloudLoaded ||
+    saving ||
+    !calculate()
+  ) return;
+
+  const values = getValues();
+
+  const record = {
+    date: values.asof,
+    km: Number(values.actual)
+  };
+
+  const merged = [
+    ...history.filter(
+      item => item.date !== record.date
+    ),
+    record
+  ]
+  .sort((a, b) => b.date.localeCompare(a.date))
+  .slice(0, 200);
+
+  saving = true;
+  $("save").disabled = true;
+
+  message("Enregistrement en cours…");
+
+  try {
+
+    const reference = doc(
+      db,
+      "users",
+      currentUser.uid,
+      "leasing",
+      "main"
+    );
+
+    await setDoc(reference, {
+      settings: values,
+      history: merged,
+      updatedAt: serverTimestamp()
+    });
+
+    history = merged;
+    dirty = false;
+
+    renderHistory();
+
+    message("✅ Données synchronisées avec Firebase.");
+
+  } catch (error) {
+
+    message(
+      "Échec de synchronisation : " + error.code,
+      true
+    );
+
+  } finally {
+
+    saving = false;
+    $("save").disabled = !cloudLoaded;
+  }
+});
+
+
+// =====================================================
+// 8. AUTHENTIFICATION
+// =====================================================
+
+$("login").addEventListener("click", async () => {
+
+  try {
+
+    await signInWithEmailAndPassword(
+      auth,
+      $("email").value.trim(),
+      $("password").value
+    );
+
+  } catch (error) {
+
+    message(
+      "Connexion impossible : " + error.code,
+      true
+    );
+  }
+});
+
+
+$("signup").addEventListener("click", async () => {
+
+  if (!confirm(
+    "Créer un compte avec cette adresse e-mail ?"
+  )) return;
+
+  try {
+
+    await createUserWithEmailAndPassword(
+      auth,
+      $("email").value.trim(),
+      $("password").value
+    );
+
+  } catch (error) {
+
+    message(
+      "Création impossible : " + error.code,
+      true
+    );
+  }
+});
+
+
+$("reset").addEventListener("click", async () => {
+
+  const email = $("email").value.trim();
+
+  if (!email) {
+    message("Saisis ton adresse e-mail.", true);
+    return;
+  }
+
+  try {
+
+    await sendPasswordResetEmail(auth, email);
+
+    message(
+      "Si ce compte existe, un e-mail de " +
+      "réinitialisation a été envoyé."
+    );
+
+  } catch (error) {
+
+    message(
+      "Réinitialisation impossible : " + error.code,
+      true
+    );
+  }
+});
+
+
+$("logout").addEventListener("click", async () => {
+
+  if (
+    dirty &&
+    !confirm(
+      "Des modifications ne sont pas enregistrées. " +
+      "Se déconnecter ?"
+    )
+  ) return;
+
+  await signOut(auth);
+});
+
+
+// =====================================================
+// 9. SYNCHRONISATION AUTOMATIQUE
+// =====================================================
+
+onAuthStateChanged(auth, user => {
+
+  if (unsubscribe) {
+    unsubscribe();
+    unsubscribe = null;
+  }
+
+  currentUser = user;
+  cloudLoaded = false;
+  dirty = false;
+
+  $("authBox").hidden = !!user;
+  $("signed").hidden = !user;
+  $("save").disabled = true;
+
+  if (!user) {
+
+    $("identity").textContent = "";
+    history = [];
+
+    renderHistory();
+    message("Connecte-toi pour synchroniser.");
+
+    return;
+  }
+
+  $("identity").textContent =
+    "Connecté : " + user.email;
+
+  message("Chargement des données cloud…");
+
+  const reference = doc(
+    db,
+    "users",
+    user.uid,
+    "leasing",
+    "main"
+  );
+
+  unsubscribe = onSnapshot(
+
+    reference,
+
+    snapshot => {
+
+     
