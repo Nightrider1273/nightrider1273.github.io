@@ -970,4 +970,82 @@ onAuthStateChanged(auth, user => {
 
     snapshot => {
 
-     
+           if (dirty) {
+        message(
+          "Une mise à jour distante est disponible. " +
+          "Enregistre tes modifications ou recharge la page.",
+          true
+        );
+        return;
+      }
+
+      const data = snapshot.exists()
+        ? snapshot.data()
+        : null;
+
+      if (data?.settings) {
+        applyValues(data.settings);
+      }
+
+      history = Array.isArray(data?.history)
+        ? data.history.filter(item =>
+            typeof item.date === "string" &&
+            Number.isFinite(item.km)
+          ).slice(0, 200)
+        : [];
+
+      renderHistory();
+
+      cloudLoaded = true;
+      $("save").disabled = false;
+
+      message(
+        data
+          ? "✅ Données cloud à jour."
+          : "Aucune donnée cloud : complète les paramètres puis enregistre."
+      );
+    },
+
+    error => {
+      cloudLoaded = false;
+      $("save").disabled = true;
+
+      message(
+        "Lecture Firestore impossible : " + error.code,
+        true
+      );
+    }
+  );
+});
+
+
+// EXPORT CSV
+
+$("export").addEventListener("click", () => {
+
+  const csv =
+    "Date;Kilometrage\n" +
+    history.map(item =>
+      item.date + ";" + item.km
+    ).join("\n");
+
+  const blob = new Blob(
+    ["\ufeff" + csv],
+    { type: "text/csv;charset=utf-8" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "historique_leasing.csv";
+  link.click();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+
+// INITIALISATION
+
+calculate();
+renderHistory();
